@@ -1,23 +1,67 @@
 # cardconnect
 
-KDE Connect for the M5Stack **CardputerZero** (Pi CM0, 320×170 LCD, 46-key keyboard).
-One small static Rust binary (~3 MB) that speaks the KDE Connect LAN protocol (v8) directly,
-with no Qt, KDE Frameworks or D-Bus. It runs as a service and:
+**KDE Connect for the M5Stack CardputerZero.** It pairs with the KDE Connect apps on Android,
+iOS, Linux, Windows and macOS on the same Wi-Fi network, and puts your phone's notifications,
+messages and music controls on the CardputerZero's 320×170 screen and keyboard.
+
+<img src="screenshots/home.png" alt="Home" width="320"> <img src="screenshots/notifications.png" alt="Notifications" width="320">
+<img src="screenshots/messages.png" alt="SMS conversation" width="320"> <img src="screenshots/media.png" alt="Media control" width="320">
+
+The official KDE Connect needs Qt, KDE Frameworks and D-Bus, too heavy for a 512 MB device
+without a touchscreen. cardconnect is one small static Rust binary (~3 MB, a few MB of RAM)
+that speaks the KDE Connect LAN protocol (v8) itself. It runs as a background service and:
 
 - draws **notification toasts** straight onto the framebuffer, over whatever is on screen;
-- opens a **full-screen app** with a hotkey (default `ctrl+alt+k`) or `cardconnect open`.
+- opens a **full-screen app** from the CardputerZero launcher (**KDE Connect**), with
+  `ctrl+alt+k`, or with `cardconnect open`.
 
-Features: notifications (read, dismiss, reply, actions), SMS (conversations, threads, send),
-media control (play/pause, next/prev, volume), remote keyboard, clipboard, file and text
-sharing (both directions), battery (the phone's, and ours reported to paired devices), ping,
-find-my-phone (both directions).
+## Install
 
-When a phone or desktop uses "Ring"/"Find my device", the CardputerZero plays a loud generated
-alarm at full volume (through PipeWire, PulseAudio or ALSA, whichever is there). Its screen
-flashes "HERE I AM!" until a key is pressed or `ring_seconds` pass, then the volume is put back.
+> [!IMPORTANT]
+> cardconnect is distributed through the **ICLX apt repository** at https://apt.icecubelabs.xyz/,
+> and **you need that repository set up on the CardputerZero to install it.** The package depends
+> on `iclx-archive-keyring`, which only that repository provides.
 
-Other apps on the device can post notifications through cardconnect. They show as a toast here
-and on paired phones and desktops: see [docs/notify-api.md](docs/notify-api.md).
+On the CardputerZero (Debian 13 trixie), set up the repository once:
+
+```sh
+sudo curl -fsSLo /usr/share/keyrings/iclx-archive-keyring.gpg https://apt.icecubelabs.xyz/iclx-archive-keyring.gpg
+gpg --show-keys /usr/share/keyrings/iclx-archive-keyring.gpg   # must show F46D BCC4 C6F9 98CC AD48  55B8 07F1 F103 2119 CCCD
+printf 'Types: deb\nURIs: https://apt.icecubelabs.xyz/\nSuites: trixie\nComponents: main\nSigned-By: /usr/share/keyrings/iclx-archive-keyring.gpg\nArchitectures: amd64 arm64 riscv64\n' \
+  | sudo tee /etc/apt/sources.list.d/iclx.sources
+sudo apt update
+sudo apt install iclx-archive-keyring
+```
+
+The full instructions are on https://apt.icecubelabs.xyz/. Then install cardconnect:
+
+```sh
+sudo apt install --no-install-recommends cardconnect
+```
+
+The service starts right away and at every boot. **KDE Connect** appears in the launcher.
+Updates come with `sudo apt upgrade`.
+
+To pair, open KDE Connect on your phone or computer. The CardputerZero shows up as
+"CardputerZero". Request pairing there, check that the 8-character key matches the one on the
+CardputerZero's screen, and press `y`. You can also start pairing from the app: Devices → Enter.
+
+## Features
+
+- **Notifications** from the phone: pop up on screen; read, dismiss, reply, and use their actions.
+- **SMS**: conversation list, threads, and sending messages.
+- **Media control**: play/pause, next/previous, volume, switching players.
+- **Remote keyboard**: type on the phone or computer from the CardputerZero's keyboard.
+- **Clipboard** sync, and **sharing** files, text and links both ways.
+- **Battery**: the phone's battery in the status bar, and the CardputerZero's battery reported
+  to your phone and computer.
+- **Ping**, and **find my device** both ways. When a phone or computer rings the CardputerZero, it
+  plays a loud alarm at full volume and flashes "HERE I AM!" until you press a key; the volume
+  is put back afterwards.
+- **Notification API**: other apps on the CardputerZero can post notifications that pop up on
+  its screen and on your paired phone and computer. See [docs/notify-api.md](docs/notify-api.md).
+
+<img src="screenshots/find-my-device.png" alt="Find my device" width="320">
 
 ## Build
 
@@ -30,12 +74,13 @@ scripts/build-pi.sh aarch64            # static binary for the device (use armv7
 `build-pi.sh` needs the Rust musl target (added automatically) and an upstream LLVM
 (`clang`, `llvm-ar`; set `LLVM_BIN` if it isn't in `/usr/lib/llvm-*/bin`). No ARM sysroot or Docker.
 
-## Install on the device
+## Building and installing from source
 
-### As a .deb (APPLaunch app)
+### Your own .deb (APPLaunch app)
 
 ```sh
 scripts/build-deb.sh                   # -> dist/cardconnect_<version>-1_arm64.deb
+                                       # ICLX=0 to drop the iclx-archive-keyring dependency
 scp dist/cardconnect_*_arm64.deb pi@cardputer:/tmp/
 ssh pi@cardputer sudo dpkg -i /tmp/cardconnect_*_arm64.deb
 ```
@@ -61,9 +106,6 @@ scripts/deploy.sh pi@cardputer aarch64
 
 This installs `/usr/local/bin/cardconnect` and a systemd unit that runs as that user with the
 `video` (framebuffer) and `input` (keyboard) groups.
-
-Then open KDE Connect on the phone. The CardputerZero appears as "CardputerZero"; pair from the
-phone, check that the 8-character key matches, and press `y`. Or open the app → Devices → Enter.
 
 ## Using it
 
@@ -125,16 +167,18 @@ Paired devices' certificates live in `trusted/`. Logs: `CARDCONNECT_LOG=debug`.
   taken by kdeconnectd, so cardconnect only broadcasts and kdeconnectd connects to it. Then pair
   with `kdeconnect-cli --pair -d <id>` and accept with `cardconnect accept`.
 
-## Not yet verified on real hardware
+## Hardware notes
 
-The protocol is tested against KDE Connect 25.04. The device-specific parts are written from
-specs and need a check on a real CardputerZero:
+Tested on a CardputerZero with the stock Debian 13 image and its APPLaunch launcher:
 
-- **Keyboard keycodes.** The Fn layer assumes the original Cardputer layout (Fn + `;` `.` `,` `/`
-  = arrows, Fn + `` ` `` = Esc) and that the driver reports `KEY_FN`. If the driver already sends
-  arrow keys, those work as they are.
-- **Framebuffer format and orientation.** 16 and 32 bpp are handled; set `rotate` if the UI
-  comes out sideways.
-- **What owns the screen.** Toasts and the app assume a plain framebuffer console. If the stock
-  image runs its own launcher drawing to the framebuffer or DRM, it may draw over toasts.
-  Launching through `cardconnect open` avoids that for the app; toasts may need a DRM backend.
+- The LCD is `/dev/fb0` (`panel-mipi-dbid`, 320×170, 16 bpp). Toasts are drawn over the
+  launcher and repainted every second, because the launcher keeps redrawing its clock.
+- The keyboard is `tca8418c`. While the app or the find-my-device alert is open, cardconnect
+  takes the keyboard for itself (`EVIOCGRAB`), so keys don't also reach the launcher.
+- Battery: `bq27220` fuel gauge. Sound: the ES8389 codec through PipeWire.
+- The Fn-layer arrows (Fn + `;` `.` `,` `/`, Fn + `` ` `` = Esc) follow the original Cardputer
+  layout. If the driver already sends arrow keys, those work as they are.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

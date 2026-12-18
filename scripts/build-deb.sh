@@ -69,7 +69,7 @@ Maintainer: $maint
 Section: utils
 Priority: optional
 Installed-Size: $size
-${depends}Homepage: https://apt.icecubelabs.xyz/
+${depends}Homepage: https://github.com/ice1man/cardconnect
 Description: KDE Connect for the CardputerZero
  Pairs with the KDE Connect app on phones and desktops: notifications,
  SMS, clipboard, file sharing, media control, remote keyboard, battery,

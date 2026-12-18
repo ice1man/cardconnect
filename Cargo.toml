@@ -2,6 +2,9 @@
 name = "cardconnect"
 version = "0.1.4"
 edition = "2024"
+description = "KDE Connect for the M5Stack CardputerZero"
+license = "MIT"
+repository = "https://github.com/ice1man/cardconnect"
 
 [dependencies]
 anyhow = "1.0.105"
