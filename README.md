@@ -24,6 +24,27 @@ scripts/build-pi.sh aarch64            # static binary for the device (use armv7
 
 ## Install on the device
 
+### As a .deb (APPLaunch app)
+
+```sh
+scripts/build-deb.sh                   # -> dist/cardconnect_<version>-1_arm64.deb
+scp dist/cardconnect_*_arm64.deb pi@cardputer:/tmp/
+ssh pi@cardputer sudo dpkg -i /tmp/cardconnect_*_arm64.deb
+```
+
+The package uses the layout of M5Stack's CardputerZero-AppBuilder, so "KDE Connect" shows up in
+the launcher; selecting it opens the app, and closing the app returns to the launcher. It also
+installs `/usr/bin/cardconnect` and `cardconnect.service`, enabled and started on install. The
+service runs as the device's first user (uid 1000, else `pi`) with the `video` and `input`
+groups; change that in `/etc/systemd/system/cardconnect.service.d/user.conf`. Its control socket
+is `/run/cardconnect/ctl.sock` (`/etc/profile.d/cardconnect.sh` points the CLI at it).
+`PKG_MAINTAINER` and `PKG_REVISION` override the control-file fields.
+
+If you used `deploy.sh` before, remove `/etc/systemd/system/cardconnect.service` and
+`/usr/local/bin/cardconnect` first, or they shadow the packaged ones.
+
+### Without packaging
+
 ```sh
 ssh pi@cardputer uname -m              # aarch64 -> aarch64, armv7l -> armv7
 scripts/deploy.sh pi@cardputer aarch64

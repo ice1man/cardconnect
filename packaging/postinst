@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+dropin=/etc/systemd/system/cardconnect.service.d/user.conf
+if [ "$1" = configure ]; then
+    if [ ! -f "$dropin" ]; then
+        # Run as the device's login user (first regular account), else "pi".
+        u=$(getent passwd 1000 | cut -d: -f1)
+        [ -n "$u" ] || u=pi
+        mkdir -p "${dropin%/*}"
+        printf '[Service]\nUser=%s\n' "$u" > "$dropin"
+        if ! id -u "$u" >/dev/null 2>&1; then
+            echo "cardconnect: user '$u' not found; set User= in $dropin" >&2
+        fi
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload || true
+        systemctl enable cardconnect.service >/dev/null 2>&1 || true
+        systemctl restart cardconnect.service || true
+    fi
+fi
+exit 0
