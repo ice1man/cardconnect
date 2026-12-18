@@ -1,7 +1,8 @@
 #!/bin/sh
 set -e
-if [ "$1" = purge ]; then
-    rm -rf /etc/systemd/system/cardconnect.service.d
+if [ "$1" = purge ] && [ -d /run/systemd/system ]; then
+    # Drops our User= override in /etc/systemd/system/cardconnect.service.d.
+    systemctl revert cardconnect.service >/dev/null 2>&1 || true
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true

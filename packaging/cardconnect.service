@@ -4,9 +4,10 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
-# User= is set by the package's postinst in
-# /etc/systemd/system/cardconnect.service.d/user.conf (the device's login user),
-# so config, keys and downloads live in that user's home.
+# The device's login user, so config, keys and downloads live in its home.
+# pi is the stock CardputerZero image's user; on other systems the package's
+# postinst overrides it in /etc/systemd/system/cardconnect.service.d/user.conf.
+User=pi
 SupplementaryGroups=video input
 RuntimeDirectory=cardconnect
 RuntimeDirectoryMode=0755

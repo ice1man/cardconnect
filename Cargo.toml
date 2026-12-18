@@ -1,9 +1,9 @@
 [package]
 name = "cardconnect"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "KDE Connect for the M5Stack CardputerZero"
-license = "MIT"
+license = "Apache-2.0"
 repository = "https://github.com/ice1man/cardconnect"
 
 [dependencies]

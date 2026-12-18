@@ -14,11 +14,19 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tracing::{debug, warn};
 
+/// RuntimeDirectory of the packaged systemd service.
+pub const RUN_DIR: &str = "/run/cardconnect";
+
 pub fn socket_path() -> PathBuf {
     if let Ok(p) = std::env::var("CARDCONNECT_SOCKET") {
         return p.into();
     }
-    // In the private config dir: the same for a systemd service and a login
+    // The packaged service's runtime directory, when it exists.
+    let run = std::path::Path::new(RUN_DIR);
+    if run.is_dir() {
+        return run.join("ctl.sock");
+    }
+    // Otherwise the private config dir: the same for a daemon and a login
     // shell of the same user, and not writable by other users.
     crate::config::Store::default_dir().join("ctl.sock")
 }

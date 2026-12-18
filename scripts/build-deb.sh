@@ -7,11 +7,11 @@
 #   /usr/share/APPLaunch/bin/cardconnect                     opens the app
 #   /usr/share/APPLaunch/share/images/cardconnect.png        icon
 # plus the daemon itself:
-#   /usr/bin/cardconnect, /lib/systemd/system/cardconnect.service,
-#   /etc/profile.d/cardconnect.sh
+#   /usr/bin/cardconnect, /usr/lib/systemd/system/cardconnect.service
 #
 # Env: PKG_REVISION (default 1), PKG_MAINTAINER (default from git config),
-#      ICLX=0 to drop the iclx-archive-keyring dependency (for a plain `dpkg -i` without the ICLX repo).
+#      ICLX=0 to drop the iclx-archive-keyring dependency (for a plain `dpkg -i` without the ICLX repo),
+#      STORE=1 for the CardputerZero App Store build (implies ICLX=0; output in dist/store/).
 set -eu
 umask 022
 arch=${1:-aarch64}
@@ -26,6 +26,11 @@ pkg=cardconnect
 version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
 rev=${PKG_REVISION:-1}
 depends=
+outdir=dist
+if [ "${STORE:-0}" = 1 ]; then
+    ICLX=0
+    outdir=dist/store
+fi
 [ "${ICLX:-1}" = 0 ] || depends="Depends: iclx-archive-keyring
 "
 maint=${PKG_MAINTAINER:-"$(git config user.name 2>/dev/null || echo cardconnect) <$(git config user.email 2>/dev/null || echo noreply@localhost)>"}
@@ -41,13 +46,12 @@ launch=$stage/usr/share/APPLaunch
 install -D -m 0755 "$bin"                        "$stage/usr/bin/cardconnect"
 install -D -m 0755 packaging/app-launch.sh       "$launch/bin/cardconnect"
 install -D -m 0644 packaging/icon.png            "$launch/share/images/cardconnect.png"
-install -D -m 0644 packaging/cardconnect.service "$stage/lib/systemd/system/cardconnect.service"
-install -D -m 0644 packaging/profile.sh          "$stage/etc/profile.d/cardconnect.sh"
+install -D -m 0644 packaging/cardconnect.service "$stage/usr/lib/systemd/system/cardconnect.service"
 install -D -m 0644 README.md                     "$stage/usr/share/doc/cardconnect/README.md"
 mkdir -p "$launch/applications"
 cat > "$launch/applications/cardconnect.desktop" <<EOF
 [Desktop Entry]
-Name=KDE Connect
+Name=cardConnect
 Exec=/usr/share/APPLaunch/bin/cardconnect
 Terminal=false
 Sysplause=true
@@ -59,7 +63,6 @@ mkdir -p "$stage/DEBIAN"
 for hook in postinst prerm postrm; do
     install -m 0755 "packaging/$hook" "$stage/DEBIAN/$hook"
 done
-echo /etc/profile.d/cardconnect.sh > "$stage/DEBIAN/conffiles"
 size=$(du -sk --exclude=DEBIAN "$stage" | cut -f1)
 cat > "$stage/DEBIAN/control" <<EOF
 Package: $pkg
@@ -78,7 +81,7 @@ Description: KDE Connect for the CardputerZero
  ctrl+alt+k.
 EOF
 
-mkdir -p dist
-out=dist/${pkg}_${version}-${rev}_${debarch}.deb
+mkdir -p "$outdir"
+out=$outdir/${pkg}_${version}-${rev}_${debarch}.deb
 dpkg-deb --root-owner-group -Zxz -b "$stage" "$out" >/dev/null
 echo "built $out"

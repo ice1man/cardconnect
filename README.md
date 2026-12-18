@@ -12,8 +12,11 @@ without a touchscreen. cardconnect is one small static Rust binary (~3 MB, a few
 that speaks the KDE Connect LAN protocol (v8) itself. It runs as a background service and:
 
 - draws **notification toasts** straight onto the framebuffer, over whatever is on screen;
-- opens a **full-screen app** from the CardputerZero launcher (**KDE Connect**), with
+- opens a **full-screen app** from the CardputerZero launcher (**cardConnect**), with
   `ctrl+alt+k`, or with `cardconnect open`.
+
+cardConnect is an independent implementation of the KDE Connect protocol. It is not made or
+endorsed by KDE.
 
 ## Install
 
@@ -39,7 +42,7 @@ The full instructions are on https://apt.icecubelabs.xyz/. Then install cardconn
 sudo apt install --no-install-recommends cardconnect
 ```
 
-The service starts right away and at every boot. **KDE Connect** appears in the launcher.
+The service starts right away and at every boot. **cardConnect** appears in the launcher.
 Updates come with `sudo apt upgrade`.
 
 To pair, open KDE Connect on your phone or computer. The CardputerZero shows up as
@@ -85,14 +88,16 @@ scp dist/cardconnect_*_arm64.deb pi@cardputer:/tmp/
 ssh pi@cardputer sudo dpkg -i /tmp/cardconnect_*_arm64.deb
 ```
 
-The package uses the layout of M5Stack's CardputerZero-AppBuilder, so "KDE Connect" shows up in
+The package uses the layout of M5Stack's CardputerZero-AppBuilder, so "cardConnect" shows up in
 the launcher; selecting it opens the app, and closing the app returns to the launcher. It also
 installs `/usr/bin/cardconnect` and `cardconnect.service`, enabled and started on install. The
-service runs as the device's first user (uid 1000, else `pi`) with the `video` and `input`
-groups; change that in `/etc/systemd/system/cardconnect.service.d/user.conf`. Its control socket
-is `/run/cardconnect/ctl.sock` and the notification API's is `/run/cardconnect/notify.sock`
-(`/etc/profile.d/cardconnect.sh` points the CLI at both).
-`PKG_MAINTAINER` and `PKG_REVISION` override the control-file fields.
+service runs as `pi` (the stock image's user) with the `video` and `input` groups. If the
+device's first account (uid 1000) is someone else, the install runs it as that account instead,
+through `/etc/systemd/system/cardconnect.service.d/user.conf`. Its control socket is
+`/run/cardconnect/ctl.sock` and the notification API's is `/run/cardconnect/notify.sock`; the
+CLI finds them there on its own.
+`PKG_MAINTAINER` and `PKG_REVISION` override the control-file fields. `STORE=1` builds the
+CardputerZero App Store variant into `dist/store/` (see [docs/store-submission.md](docs/store-submission.md)).
 
 If you used `deploy.sh` before, remove `/etc/systemd/system/cardconnect.service` and
 `/usr/local/bin/cardconnect` first, or they shadow the packaged ones.
@@ -181,4 +186,4 @@ Tested on a CardputerZero with the stock Debian 13 image and its APPLaunch launc
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
