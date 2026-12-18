@@ -10,7 +10,8 @@
 #   /usr/bin/cardconnect, /lib/systemd/system/cardconnect.service,
 #   /etc/profile.d/cardconnect.sh
 #
-# Env: PKG_REVISION (default 1), PKG_MAINTAINER (default from git config).
+# Env: PKG_REVISION (default 1), PKG_MAINTAINER (default from git config),
+#      ICLX=0 to drop the iclx-archive-keyring dependency (for a plain `dpkg -i` without the ICLX repo).
 set -eu
 umask 022
 arch=${1:-aarch64}
@@ -24,6 +25,9 @@ cd "$(dirname "$0")/.."
 pkg=cardconnect
 version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
 rev=${PKG_REVISION:-1}
+depends=
+[ "${ICLX:-1}" = 0 ] || depends="Depends: iclx-archive-keyring
+"
 maint=${PKG_MAINTAINER:-"$(git config user.name 2>/dev/null || echo cardconnect) <$(git config user.email 2>/dev/null || echo noreply@localhost)>"}
 
 scripts/build-pi.sh "$arch"
@@ -62,9 +66,10 @@ Package: $pkg
 Version: $version-$rev
 Architecture: $debarch
 Maintainer: $maint
-Section: APPLaunch
+Section: utils
 Priority: optional
 Installed-Size: $size
+${depends}Homepage: https://apt.icecubelabs.xyz/
 Description: KDE Connect for the CardputerZero
  Pairs with the KDE Connect app on phones and desktops: notifications,
  SMS, clipboard, file sharing, media control, remote keyboard, battery,
