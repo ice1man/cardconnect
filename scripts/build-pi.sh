@@ -17,7 +17,12 @@ rustup target add "$target" >/dev/null
 tvar=$(echo "$target" | tr 'a-z-' 'A-Z_')
 lvar=$(echo "$target" | tr '-' '_')
 cd "$(dirname "$0")/.."
+# Keep build-machine paths (home directory, checkout location) out of the
+# binary: panic messages embed source file paths.
+cargo_home=${CARGO_HOME:-$HOME/.cargo}
+remap="--remap-path-prefix=$cargo_home/registry/src=/cargo/registry/src --remap-path-prefix=$cargo_home/git/checkouts=/cargo/git --remap-path-prefix=$(pwd)=/cardconnect"
 env "CC_$lvar=$llvm/clang" \
+    "CARGO_TARGET_${tvar}_RUSTFLAGS=$remap" \
     "CFLAGS_$lvar=--target=$ctarget -ffreestanding" \
     "AR_$lvar=$llvm/llvm-ar" \
     "CARGO_TARGET_${tvar}_LINKER=rust-lld" \
