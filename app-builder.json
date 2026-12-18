@@ -1,6 +1,6 @@
 {
   "package_name": "cardconnect",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "app_name": "cardConnect",
   "bin_name": "cardconnect",
   "description": "KDE Connect for the CardputerZero",

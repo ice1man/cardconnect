@@ -24,7 +24,7 @@ There are two builds of the same version:
    ```
 3. Publish from this repo's root, so czdev finds `app-builder.json`:
    ```sh
-   ~/k/CardputerZero-AppBuilder/czdev publish --deb dist/store/cardconnect_0.1.5-1_arm64.deb
+   ~/k/CardputerZero-AppBuilder/czdev publish --deb dist/store/cardconnect_0.1.6-1_arm64.deb
    ```
    czdev first checks the listing against the store's policy, then:
    - forks `CardputerZero/packages` to your account;
