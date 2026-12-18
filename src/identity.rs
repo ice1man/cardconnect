@@ -18,12 +18,14 @@ pub const INCOMING: &[&str] = &[
     "kdeconnect.mpris",
     "kdeconnect.sms.messages",
     "kdeconnect.findmyphone.request",
+    "kdeconnect.notification.request",
 ];
 
 /// Packet types we send to the phone.
 pub const OUTGOING: &[&str] = &[
     "kdeconnect.ping",
     "kdeconnect.battery.request",
+    "kdeconnect.notification",
     "kdeconnect.notification.request",
     "kdeconnect.notification.reply",
     "kdeconnect.notification.action",
@@ -50,15 +52,22 @@ pub struct Identity {
 }
 
 impl Identity {
-    pub fn ours(id: &str, name: &str, dtype: &str, tcp_port: u16) -> Self {
+    /// `battery`: we have a battery to report (adds the battery capabilities).
+    pub fn ours(id: &str, name: &str, dtype: &str, tcp_port: u16, battery: bool) -> Self {
+        let mut incoming: Vec<String> = INCOMING.iter().map(|s| s.to_string()).collect();
+        let mut outgoing: Vec<String> = OUTGOING.iter().map(|s| s.to_string()).collect();
+        if battery {
+            incoming.push("kdeconnect.battery.request".into());
+            outgoing.push("kdeconnect.battery".into());
+        }
         Identity {
             device_id: id.into(),
             device_name: name.into(),
             device_type: dtype.into(),
             protocol_version: PROTOCOL_VERSION,
             tcp_port: Some(tcp_port),
-            incoming: INCOMING.iter().map(|s| s.to_string()).collect(),
-            outgoing: OUTGOING.iter().map(|s| s.to_string()).collect(),
+            incoming,
+            outgoing,
         }
     }
 
@@ -107,7 +116,7 @@ mod tests {
 
     #[test]
     fn identity_roundtrip() {
-        let id = Identity::ours(&"a".repeat(32), "Card", "laptop", 1716);
+        let id = Identity::ours(&"a".repeat(32), "Card", "laptop", 1716, false);
         let back = Identity::from_packet(&Packet::parse(&id.to_line_trimmed()).unwrap()).unwrap();
         assert_eq!(id, back);
     }

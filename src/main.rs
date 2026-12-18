@@ -2,6 +2,7 @@ mod config;
 mod core;
 mod ctl;
 mod identity;
+mod notify;
 mod plugins;
 mod proto;
 mod state;
@@ -31,6 +32,10 @@ Talk to the running daemon:
   cardconnect share TEXT|URL       share text or a link
   cardconnect clip TEXT            put text on the phone's clipboard
   cardconnect toast TITLE [BODY]   show a toast on screen
+  cardconnect notify [--app NAME] [--id ID] [--urgent] [--local|--remote] TITLE [BODY]
+                                   post a notification: toast here and on paired devices
+                                   (--local: only here, --remote: only on devices)
+  cardconnect notify --cancel ID [--app NAME]
   cardconnect connect IP           ask a device at IP to connect
   cardconnect ctl JSON             send a raw command, e.g. '{\"cmd\":\"media\",\"action\":\"Next\"}'
 
@@ -80,6 +85,7 @@ fn daemon(mode: &str) -> Result<()> {
     }
     rt.block_on(async {
         ctl::serve(core.clone(), with_ui.then(|| tx.clone())).await?;
+        notify::serve(core.clone()).await?;
         core.clone().run().await
     })?;
 
@@ -137,7 +143,50 @@ fn run_sim(_: Arc<core::Core>, _: std::sync::mpsc::Receiver<ui::UiMsg>, _: std::
     bail!("this build has no simulator; rebuild with `cargo build --features sim`")
 }
 
+/// `cardconnect notify ...`: uses the notify socket, like any other app would.
+fn notify_cli(args: &[String]) -> Result<()> {
+    let mut req = json!({ "op": "post", "app": "cardconnect" });
+    let mut text = vec![];
+    let mut it = args.iter();
+    let val = |it: &mut std::slice::Iter<String>, f: &str| it.next().cloned().ok_or_else(|| anyhow::anyhow!("{f} needs a value"));
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--app" => req["app"] = json!(val(&mut it, a)?),
+            "--id" => req["id"] = json!(val(&mut it, a)?),
+            "--cancel" => {
+                req["op"] = json!("cancel");
+                req["id"] = json!(val(&mut it, a)?);
+            }
+            "--urgent" => req["urgent"] = json!(true),
+            "--local" => req["forward"] = json!(false),
+            "--remote" => req["toast"] = json!(false),
+            "--" => text.extend(it.by_ref().cloned()),
+            s if s.starts_with("--") => bail!("unknown option {s}"),
+            _ => text.push(a.clone()),
+        }
+    }
+    if req["op"] == "post" {
+        if text.is_empty() {
+            bail!("usage: cardconnect notify [--app NAME] [--id ID] [--urgent] [--local|--remote] TITLE [BODY]");
+        }
+        req["title"] = json!(text[0]);
+        req["body"] = json!(text[1..].join(" "));
+    }
+    let reply = notify::request(&req)?;
+    if reply.get("ok").and_then(|o| o.as_bool()) == Some(true) {
+        if let Some(id) = reply.get("id").and_then(|i| i.as_str()) {
+            println!("{id}");
+        }
+        Ok(())
+    } else {
+        bail!("{}", reply.get("error").and_then(|e| e.as_str()).unwrap_or("failed"))
+    }
+}
+
 fn client(args: &[String]) -> Result<()> {
+    if args[0] == "notify" {
+        return notify_cli(&args[1..]);
+    }
     let arg = |i: usize| args.get(i).cloned();
     let rest = || args[1..].join(" ");
     let with_dev = |cmd: &str| {

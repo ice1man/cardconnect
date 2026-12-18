@@ -9,7 +9,11 @@ with no Qt, KDE Frameworks or D-Bus. It runs as a service and:
 
 Features: notifications (read, dismiss, reply, actions), SMS (conversations, threads, send),
 media control (play/pause, next/prev, volume), remote keyboard, clipboard, file and text
-sharing (both directions), battery, ping, find-my-phone (both directions).
+sharing (both directions), battery (the phone's, and ours reported to paired devices), ping,
+find-my-phone (both directions).
+
+Other apps on the device can post notifications through cardconnect. They show as a toast here
+and on paired phones and desktops: see [docs/notify-api.md](docs/notify-api.md).
 
 ## Build
 
@@ -37,7 +41,8 @@ the launcher; selecting it opens the app, and closing the app returns to the lau
 installs `/usr/bin/cardconnect` and `cardconnect.service`, enabled and started on install. The
 service runs as the device's first user (uid 1000, else `pi`) with the `video` and `input`
 groups; change that in `/etc/systemd/system/cardconnect.service.d/user.conf`. Its control socket
-is `/run/cardconnect/ctl.sock` (`/etc/profile.d/cardconnect.sh` points the CLI at it).
+is `/run/cardconnect/ctl.sock` and the notification API's is `/run/cardconnect/notify.sock`
+(`/etc/profile.d/cardconnect.sh` points the CLI at both).
 `PKG_MAINTAINER` and `PKG_REVISION` override the control-file fields.
 
 If you used `deploy.sh` before, remove `/etc/systemd/system/cardconnect.service` and
@@ -75,7 +80,12 @@ cardconnect status | ping [msg] | ring | send FILE | share TEXT|URL | clip TEXT
 cardconnect pair|accept|unpair [DEVICE_ID] | connect IP | toast TITLE [BODY]
 cardconnect open      # for app launchers: opens the app and returns when it closes
 cardconnect close     # close the app (returns the screen to whatever was there)
+cardconnect notify [--app NAME] [--id ID] [--urgent] [--local|--remote] TITLE [BODY]
+cardconnect notify --cancel ID [--app NAME]
 ```
+
+The notification API for other programs (socket protocol, Python and C examples) is in
+[docs/notify-api.md](docs/notify-api.md).
 
 ## Configuration
 
@@ -92,6 +102,8 @@ hotkey = "ctrl+alt+k"
 toast_seconds = 4
 overlay_toasts = true
 ring_command = ""       # e.g. "aplay /usr/share/sounds/alarm.wav" when the phone rings us
+battery = true          # report our battery to paired devices (checked every 30 s)
+battery_path = ""       # power_supply dir, e.g. /sys/class/power_supply/bq27220-0; empty = auto
 ```
 
 Paired devices' certificates live in `trusted/`. Logs: `CARDCONNECT_LOG=debug`.

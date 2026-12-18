@@ -29,6 +29,10 @@ pub struct Config {
     pub overlay_toasts: bool,
     /// Optional shell command run when the phone asks us to ring.
     pub ring_command: String,
+    /// Report our battery to paired devices.
+    pub battery: bool,
+    /// sysfs power_supply directory of the battery; empty = auto-detect.
+    pub battery_path: String,
 }
 
 impl Default for Config {
@@ -45,6 +49,8 @@ impl Default for Config {
             toast_seconds: 4,
             overlay_toasts: true,
             ring_command: String::new(),
+            battery: true,
+            battery_path: String::new(),
         }
     }
 }

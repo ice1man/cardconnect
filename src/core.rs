@@ -94,6 +94,12 @@ pub struct Core {
     discovery: OnceLock<Discovery>,
     epoch: AtomicU64,
     pub clipboard_ts: AtomicU64,
+    /// Our battery's sysfs directory, if we report one.
+    battery_path: Option<std::path::PathBuf>,
+    /// Last battery reading sent to peers.
+    last_battery: Mutex<Option<(i64, bool)>>,
+    /// Notifications posted by local apps (see `notify`), newest first.
+    pub posted: Mutex<Vec<plugins::notification::Posted>>,
 }
 
 impl Core {
@@ -106,6 +112,16 @@ impl Core {
             state.devices.insert(id, d);
         }
         state.fix_active();
+        let battery_path = if !store.config.battery {
+            None
+        } else if store.config.battery_path.is_empty() {
+            plugins::battery::find_local(std::path::Path::new("/sys/class/power_supply"))
+        } else {
+            Some(crate::config::expand_tilde(&store.config.battery_path))
+        };
+        if let Some(p) = &battery_path {
+            info!("battery: {}", p.display());
+        }
         Ok(Arc::new(Core {
             store,
             tls,
@@ -118,6 +134,9 @@ impl Core {
             discovery: OnceLock::new(),
             epoch: AtomicU64::new(1),
             clipboard_ts: AtomicU64::new(0),
+            battery_path,
+            last_battery: Mutex::new(None),
+            posted: Mutex::new(Vec::new()),
         }))
     }
 
@@ -175,6 +194,32 @@ impl Core {
         self.links.lock().unwrap().get(id).is_some_and(|l| l.tx.send(p).is_ok())
     }
 
+    /// Send a packet to every connected paired device.
+    pub fn broadcast(&self, p: &Packet) {
+        let ids: Vec<String> = self.links.lock().unwrap().keys().cloned().collect();
+        for id in ids {
+            if self.is_paired(&id) {
+                self.send(&id, p.clone());
+            }
+        }
+    }
+
+    /// Our battery now: (charge, charging).
+    pub fn local_battery(&self) -> Option<(i64, bool)> {
+        plugins::battery::read_local(self.battery_path.as_deref()?)
+    }
+
+    /// Re-read our battery and tell paired devices if it changed.
+    fn poll_battery(&self) {
+        let Some(now) = self.local_battery() else { return };
+        let mut last = self.last_battery.lock().unwrap();
+        if *last != Some(now) {
+            *last = Some(now);
+            drop(last);
+            self.broadcast(&plugins::battery::report(now.0, now.1));
+        }
+    }
+
     pub fn is_paired(&self, id: &str) -> bool {
         self.state.lock().unwrap().devices.get(id).is_some_and(|d| d.paired())
     }
@@ -184,7 +229,7 @@ impl Core {
     pub async fn run(self: Arc<Self>) -> anyhow::Result<()> {
         let (listener, port) = link::bind_listener(link::TCP_PORT_MIN, link::TCP_PORT_MAX).await?;
         let c = &self.store.config;
-        let identity = Identity::ours(&c.device_id, &c.device_name, &c.device_type, port);
+        let identity = Identity::ours(&c.device_id, &c.device_name, &c.device_type, port, self.battery_path.is_some());
         info!("I am {} ({}), TCP port {port}", identity.device_name, identity.device_id);
         let _ = self.identity.set(identity.clone());
 
@@ -226,9 +271,14 @@ impl Core {
             let mut tick = tokio::time::interval(Duration::from_secs(1));
             let mut wait = 30u64;
             let mut since = 0u64;
+            let mut n = 0u64;
             loop {
                 tick.tick().await;
                 me.expire_pairing();
+                if n % 30 == 0 {
+                    me.poll_battery();
+                }
+                n += 1;
                 let (known, connected) = {
                     let st = me.state.lock().unwrap();
                     let paired = st.devices.values().filter(|d| d.paired());

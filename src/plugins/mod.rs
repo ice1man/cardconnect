@@ -19,6 +19,10 @@ use tracing::debug;
 /// A paired device just connected (or was just paired): fetch its current state.
 pub fn on_connected(core: &Arc<Core>, id: &str) {
     core.send(id, battery::request());
+    if let Some((charge, charging)) = core.local_battery() {
+        core.send(id, battery::report(charge, charging));
+    }
+    notification::send_posted(core, id);
     core.send(id, notification::request_all());
     core.send(id, mpris::request_list());
     clipboard::on_connected(core, id);
@@ -28,7 +32,9 @@ pub fn handle(core: &Arc<Core>, id: &str, p: &Packet) {
     match p.kind.as_str() {
         "kdeconnect.ping" => ping::handle(core, id, p),
         "kdeconnect.battery" => battery::handle(core, id, p),
+        "kdeconnect.battery.request" => battery::handle_request(core, id),
         "kdeconnect.notification" => notification::handle(core, id, p),
+        "kdeconnect.notification.request" => notification::handle_request(core, id, p),
         "kdeconnect.clipboard" | "kdeconnect.clipboard.connect" => clipboard::handle(core, id, p),
         "kdeconnect.share.request" => share::handle(core, id, p),
         "kdeconnect.mpris" => mpris::handle(core, id, p),

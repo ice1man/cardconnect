@@ -140,7 +140,7 @@ mod tests {
         let cert = CertificateDer::from_pem_slice(cert_pem.as_bytes()).unwrap();
         let key = PrivateKeyDer::from_pem_slice(key_pem.as_bytes()).unwrap();
         let tls = Tls::new(cert.clone(), key).unwrap();
-        (Identity::ours(&id, name, "laptop", 0), tls, cert.to_vec())
+        (Identity::ours(&id, name, "laptop", 0, false), tls, cert.to_vec())
     }
 
     #[tokio::test]
