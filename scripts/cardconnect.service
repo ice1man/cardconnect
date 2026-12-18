@@ -1,0 +1,17 @@
+[Unit]
+Description=cardconnect (KDE Connect for CardputerZero)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+# Runs as the device's login user so config lives in ~/.config/cardconnect and
+# `cardconnect ...` commands from that user's shell reach the daemon.
+User=@USER@
+SupplementaryGroups=video input
+ExecStart=/usr/local/bin/cardconnect daemon
+Restart=always
+RestartSec=3
+Environment=CARDCONNECT_LOG=info
+
+[Install]
+WantedBy=multi-user.target
