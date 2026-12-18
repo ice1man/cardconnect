@@ -91,6 +91,13 @@ async fn client(core: Arc<Core>, ui: Option<Sender<UiMsg>>, stream: UnixStream) 
             }
             None => json!({ "ok": false, "error": "daemon has no display" }),
         },
+        Some("close") => match ui {
+            Some(ui) => {
+                let _ = ui.send(UiMsg::Close);
+                json!({ "ok": true })
+            }
+            None => json!({ "ok": false, "error": "daemon has no display" }),
+        },
         Some("toast") => match ui {
             Some(ui) => {
                 let t = crate::ui::Toast {

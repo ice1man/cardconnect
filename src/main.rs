@@ -149,6 +149,7 @@ fn client(args: &[String]) -> Result<()> {
     };
     let req: Value = match args[0].as_str() {
         "open" => json!({ "cmd": "open" }),
+        "close" => json!({ "cmd": "close" }),
         "status" => json!({ "cmd": "status" }),
         "pair" => with_dev("pair"),
         "accept" => with_dev("accept_pair"),

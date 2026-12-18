@@ -34,6 +34,8 @@ pub enum UiMsg {
     Toggle,
     /// Open the app; the sender is signalled when it closes.
     Open(Option<Sender<()>>),
+    /// Close the app if it is open.
+    Close,
     Quit,
 }
 
@@ -206,6 +208,10 @@ impl<B: Backend> Ui<B> {
                         }
                         dirty = true;
                     }
+                    UiMsg::Close => {
+                        self.close_app();
+                        dirty = true;
+                    }
                     UiMsg::Quit => {
                         self.close_app();
                         if let Some(s) = self.under_toast.take() {
@@ -238,6 +244,17 @@ impl<B: Backend> Ui<B> {
                     self.current = Some((t, Instant::now()));
                     dirty = true;
                 }
+            }
+
+            // Whatever owns the screen (e.g. the launcher) may draw over a toast:
+            // repaint it each second while it is up.
+            if !self.open && self.under_toast.is_some() && last_full.elapsed() >= Duration::from_secs(1) {
+                if let Some((t, _)) = &self.current {
+                    let mut card = Frame::new(TOAST_W, TOAST_H);
+                    draw_toast(&mut card, 0, 0, t);
+                    self.backend.blit(&card, TOAST_X as u32, TOAST_Y as u32);
+                }
+                last_full = Instant::now();
             }
 
             if self.open && (dirty || last_full.elapsed() >= Duration::from_secs(1)) {

@@ -6,7 +6,7 @@ use super::frame::{Frame, H, W};
 use super::Backend;
 use anyhow::{bail, Context, Result};
 use embedded_graphics::pixelcolor::Rgb565;
-use memmap2::MmapMut;
+use memmap2::{MmapMut, MmapOptions};
 use std::fs::OpenOptions;
 use std::os::fd::AsRawFd;
 
@@ -114,8 +114,12 @@ impl Fb {
         if !matches!(bpp, 2..=4) {
             bail!("unsupported framebuffer depth {} bpp", var.bits_per_pixel);
         }
-        let map = unsafe { MmapMut::map_mut(&f) }.context("mmap framebuffer")?;
         let stride = fix.line_length as usize;
+        // A device node has no file size, so the length must be given: the
+        // visible area (plus pan offset), within the driver's buffer.
+        let need = (var.yoffset + var.yres) as usize * stride;
+        let len = (fix.smem_len as usize).max(need);
+        let map = unsafe { MmapOptions::new().len(len).map_mut(&f) }.context("mmap framebuffer")?;
         let base = var.yoffset as usize * stride + var.xoffset as usize * bpp;
         let (lw, lh) = if rotate % 180 == 90 { (H, W) } else { (W, H) };
         let scale = (var.xres / lw).min(var.yres / lh).max(1);

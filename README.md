@@ -74,6 +74,7 @@ Command line (talks to the running daemon):
 cardconnect status | ping [msg] | ring | send FILE | share TEXT|URL | clip TEXT
 cardconnect pair|accept|unpair [DEVICE_ID] | connect IP | toast TITLE [BODY]
 cardconnect open      # for app launchers: opens the app and returns when it closes
+cardconnect close     # close the app (returns the screen to whatever was there)
 ```
 
 ## Configuration

@@ -215,19 +215,35 @@ impl Core {
             }
         });
 
-        // Periodic housekeeping: re-announce while no paired device is connected; pairing timeouts.
+        // Periodic housekeeping: pairing timeouts, and re-announcing while we have
+        // paired devices but none of them is connected. Every announcement makes
+        // each KDE Connect peer that hears it open a fresh connection (replacing
+        // the one it has), so back off (30 s doubling to 5 min) rather than
+        // announcing forever, and never announce just for unpaired peers.
         let me = self.clone();
         tokio::spawn(async move {
             me.announce().await;
             let mut tick = tokio::time::interval(Duration::from_secs(1));
-            let mut n: u64 = 0;
+            let mut wait = 30u64;
+            let mut since = 0u64;
             loop {
                 tick.tick().await;
-                n += 1;
                 me.expire_pairing();
-                let any = me.state.lock().unwrap().devices.values().any(|d| d.connected && d.paired());
-                if !any && n % 30 == 0 {
+                let (known, connected) = {
+                    let st = me.state.lock().unwrap();
+                    let paired = st.devices.values().filter(|d| d.paired());
+                    paired.fold((false, false), |(_, c), d| (true, c || d.connected))
+                };
+                if !known || connected {
+                    wait = 30;
+                    since = 0;
+                    continue;
+                }
+                since += 1;
+                if since >= wait {
                     me.announce().await;
+                    since = 0;
+                    wait = (wait * 2).min(300);
                 }
             }
         });
@@ -314,7 +330,11 @@ impl Core {
                 let line = match line {
                     Ok(l) => l,
                     Err(e) => {
-                        warn!("link to {id} broke: {e}");
+                        if me.links.lock().unwrap().get(&id).is_some_and(|l| l.epoch == epoch) {
+                            warn!("link to {id} broke: {e}");
+                        } else {
+                            debug!("replaced link to {id} closed: {e}");
+                        }
                         break;
                     }
                 };
