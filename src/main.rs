@@ -1,3 +1,4 @@
+mod alarm;
 mod config;
 mod core;
 mod ctl;
@@ -28,6 +29,7 @@ Talk to the running daemon:
   cardconnect pair|accept|unpair [DEVICE]
   cardconnect ping [MESSAGE]
   cardconnect ring                 make the phone ring
+  cardconnect alarm [stop]         ring this device (as when a phone looks for it)
   cardconnect send FILE            send a file to the phone
   cardconnect share TEXT|URL       share text or a link
   cardconnect clip TEXT            put text on the phone's clipboard
@@ -199,6 +201,11 @@ fn client(args: &[String]) -> Result<()> {
     let req: Value = match args[0].as_str() {
         "open" => json!({ "cmd": "open" }),
         "close" => json!({ "cmd": "close" }),
+        "alarm" => match arg(1).as_deref() {
+            None => json!({ "cmd": "find_me" }),
+            Some("stop") => json!({ "cmd": "find_me_stop" }),
+            Some(o) => bail!("usage: cardconnect alarm [stop] (got {o:?})"),
+        },
         "status" => json!({ "cmd": "status" }),
         "pair" => with_dev("pair"),
         "accept" => with_dev("accept_pair"),

@@ -47,7 +47,7 @@ pub fn status(core: &Core) -> Value {
             })
         })
         .collect();
-    json!({ "ok": true, "name": st.our_name, "devices": devices })
+    json!({ "ok": true, "name": st.our_name, "devices": devices, "alarm": core.alarm.is_ringing() })
 }
 
 pub async fn serve(core: Arc<Core>, ui: Option<Sender<UiMsg>>) -> Result<()> {
@@ -91,6 +91,14 @@ async fn client(core: Arc<Core>, ui: Option<Sender<UiMsg>>, stream: UnixStream) 
             }
             None => json!({ "ok": false, "error": "daemon has no display" }),
         },
+        Some("find_me") => {
+            core.find_me("cardconnect".into());
+            json!({ "ok": true })
+        }
+        Some("find_me_stop") => {
+            core.alarm.stop();
+            json!({ "ok": true })
+        }
         Some("close") => match ui {
             Some(ui) => {
                 let _ = ui.send(UiMsg::Close);

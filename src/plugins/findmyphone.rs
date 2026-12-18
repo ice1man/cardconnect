@@ -7,13 +7,8 @@ pub fn ring() -> Packet {
     Packet::empty("kdeconnect.findmyphone.request")
 }
 
-/// The phone wants to find us: show an urgent toast and run the optional ring command.
+/// The phone wants to find us: alarm sound + flashing screen until a key is
+/// pressed (see `crate::alarm`).
 pub fn handle(core: &Arc<Core>, id: &str, _p: &Packet) {
-    core.urgent("Find my device", format!("{} is looking for this device", core.device_name(id)));
-    let cmd = core.store.config.ring_command.clone();
-    if !cmd.is_empty() {
-        tokio::spawn(async move {
-            let _ = tokio::process::Command::new("sh").arg("-c").arg(cmd).status().await;
-        });
-    }
+    core.find_me(core.device_name(id));
 }

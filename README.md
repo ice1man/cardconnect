@@ -12,6 +12,10 @@ media control (play/pause, next/prev, volume), remote keyboard, clipboard, file 
 sharing (both directions), battery (the phone's, and ours reported to paired devices), ping,
 find-my-phone (both directions).
 
+When a phone or desktop uses "Ring"/"Find my device", the CardputerZero plays a loud generated
+alarm at full volume (through PipeWire, PulseAudio or ALSA, whichever is there). Its screen
+flashes "HERE I AM!" until a key is pressed or `ring_seconds` pass, then the volume is put back.
+
 Other apps on the device can post notifications through cardconnect. They show as a toast here
 and on paired phones and desktops: see [docs/notify-api.md](docs/notify-api.md).
 
@@ -66,6 +70,7 @@ phone, check that the 8-character key matches, and press `y`. Or open the app â†
 | Where | Keys |
 |---|---|
 | Anywhere | `ctrl+alt+k` open/close app; `Esc` dismisses a toast |
+| Find my device | any key stops the alarm |
 | Lists | `Fn+;` / `Fn+.` (or arrows) move, `Enter` open, `Esc` back |
 | Home | letter shortcuts: `n`otifications `m`essages `p` media `k`eyboard `c`lipboard `f` send file `t`ransfers p`i`ng `r`ing `d`evices |
 | Notification | `r` reply, `d` dismiss, `1`â€“`9` actions |
@@ -80,6 +85,7 @@ cardconnect status | ping [msg] | ring | send FILE | share TEXT|URL | clip TEXT
 cardconnect pair|accept|unpair [DEVICE_ID] | connect IP | toast TITLE [BODY]
 cardconnect open      # for app launchers: opens the app and returns when it closes
 cardconnect close     # close the app (returns the screen to whatever was there)
+cardconnect alarm [stop]   # ring this device, as when a phone uses "find my device"
 cardconnect notify [--app NAME] [--id ID] [--urgent] [--local|--remote] TITLE [BODY]
 cardconnect notify --cancel ID [--app NAME]
 ```
@@ -101,7 +107,8 @@ keyboard = ""           # evdev path; empty = auto-detect
 hotkey = "ctrl+alt+k"
 toast_seconds = 4
 overlay_toasts = true
-ring_command = ""       # e.g. "aplay /usr/share/sounds/alarm.wav" when the phone rings us
+ring_command = ""       # replaces the built-in alarm sound, e.g. "mpv ~/alarm.mp3"
+ring_seconds = 60       # how long "find my device" rings unless a key is pressed
 battery = true          # report our battery to paired devices (checked every 30 s)
 battery_path = ""       # power_supply dir, e.g. /sys/class/power_supply/bq27220-0; empty = auto
 ```

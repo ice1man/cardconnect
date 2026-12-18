@@ -100,6 +100,8 @@ pub struct Core {
     last_battery: Mutex<Option<(i64, bool)>>,
     /// Notifications posted by local apps (see `notify`), newest first.
     pub posted: Mutex<Vec<plugins::notification::Posted>>,
+    /// "Find my device" alarm.
+    pub alarm: Arc<crate::alarm::Alarm>,
 }
 
 impl Core {
@@ -137,6 +139,7 @@ impl Core {
             battery_path,
             last_battery: Mutex::new(None),
             posted: Mutex::new(Vec::new()),
+            alarm: Arc::new(crate::alarm::Alarm::default()),
         }))
     }
 
@@ -160,6 +163,23 @@ impl Core {
         if let Some(tx) = &*self.ui.lock().unwrap() {
             let _ = tx.send(UiMsg::Toast(t));
         }
+    }
+
+    /// Ring and flash the screen until a key is pressed or `ring_seconds` pass.
+    /// `who`: who is looking (shown on screen).
+    pub fn find_me(&self, who: String) {
+        if let Some(tx) = &*self.ui.lock().unwrap() {
+            let _ = tx.send(UiMsg::Ring(Some(who.clone())));
+        }
+        let ui = self.ui.lock().unwrap().clone();
+        let c = &self.store.config;
+        let wav = crate::ctl::socket_path().with_file_name("alarm.wav");
+        info!("find my device: {who}");
+        self.alarm.start(c.ring_seconds, &c.ring_command, wav, move || {
+            if let Some(tx) = ui {
+                let _ = tx.send(UiMsg::Ring(None));
+            }
+        });
     }
 
     pub fn urgent(&self, title: impl Into<String>, body: impl Into<String>) {

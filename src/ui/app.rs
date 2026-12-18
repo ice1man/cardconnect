@@ -1098,6 +1098,11 @@ mod tests {
         app.draw(&mut f);
         super::super::draw_toast(&mut f, 4, 4, &super::super::Toast { title: "Signal: Alex Rivera".into(), body: "Great, booked for 12:00".into(), urgent: false });
         save(&f, "reply_toast");
+        for (phase, name) in [(true, "ring_a"), (false, "ring_b")] {
+            let mut f = Frame::new(W, H);
+            super::super::draw_ring(&mut f, "Pixel 8", phase);
+            save(&f, name);
+        }
         core.state.lock().unwrap().devices.get_mut(&"t".repeat(32)).unwrap().pair = PairState::Incoming { since: Instant::now() };
         core.state.lock().unwrap().devices.get_mut(&"t".repeat(32)).unwrap().verification_key = "ADEE442D".into();
         let mut f = Frame::new(W, H);

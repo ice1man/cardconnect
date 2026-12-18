@@ -36,6 +36,8 @@ pub enum UiMsg {
     Open(Option<Sender<()>>),
     /// Close the app if it is open.
     Close,
+    /// "Find my device" started (who is looking) or stopped (None).
+    Ring(Option<String>),
     Quit,
 }
 
@@ -73,6 +75,21 @@ pub fn draw_toast(f: &mut Frame, x: i32, y: i32, t: &Toast) {
     }
 }
 
+/// Full-screen "find my device" alert; `phase` alternates to make it flash.
+pub fn draw_ring(f: &mut Frame, who: &str, phase: bool) {
+    let (bg, fg) = if phase { (color::WARN, color::BG) } else { (color::BG, color::WARN) };
+    f.clear_to(bg);
+    f.outline(4, 4, W - 8, H - 8, fg);
+    f.outline(6, 6, W - 12, H - 12, fg);
+    let big = &embedded_graphics::mono_font::iso_8859_1::FONT_10X20;
+    let title = "HERE I AM!";
+    f.text((W as i32 - title.len() as i32 * 10) / 2, 40, title, big, fg);
+    let line = frame::ellipsize(&format!("{who} is looking for this device"), 48);
+    f.text((W as i32 - line.chars().count() as i32 * 6) / 2, 82, &line, frame::FONT, fg);
+    let hint = "press any key to stop";
+    f.text((W as i32 - hint.len() as i32 * 6) / 2, 120, hint, BOLD, fg);
+}
+
 fn set_cursor_blink(on: bool) {
     let _ = std::fs::write("/sys/class/graphics/fbcon/cursor_blink", if on { "1" } else { "0" });
 }
@@ -92,6 +109,9 @@ pub struct Ui<B: Backend> {
     current: Option<(Toast, Instant)>,
     under_toast: Option<Box<dyn std::any::Any>>,
     is_fb: bool,
+    /// Find-my-device alert: who is looking, when it started, screen under it.
+    ringing: Option<(String, Instant)>,
+    under_ring: Option<Box<dyn std::any::Any>>,
 }
 
 impl<B: Backend> Ui<B> {
@@ -115,6 +135,8 @@ impl<B: Backend> Ui<B> {
             current: None,
             under_toast: None,
             is_fb,
+            ringing: None,
+            under_ring: None,
         }
     }
 
@@ -180,6 +202,10 @@ impl<B: Backend> Ui<B> {
                             self.queue.push_back(t);
                         }
                     }
+                    UiMsg::Key(_) if self.ringing.is_some() => {
+                        // Any key stops the alarm; the alarm thread then sends Ring(None).
+                        self.core.alarm.stop();
+                    }
                     UiMsg::Key(k) => {
                         if self.hotkey.matches(&k) {
                             if self.open { self.close_app() } else { self.open_app() }
@@ -208,6 +234,34 @@ impl<B: Backend> Ui<B> {
                         }
                         dirty = true;
                     }
+                    UiMsg::Ring(Some(who)) => {
+                        if self.ringing.is_none() {
+                            if let Some(s) = self.under_toast.take() {
+                                self.backend.restore(s);
+                            }
+                            if !self.open {
+                                // Take the screen and keyboard like the app does.
+                                self.under_ring = Some(self.backend.save(0, 0, W, H));
+                                if let Some(g) = &self.grab {
+                                    g.store(true, Ordering::Relaxed);
+                                }
+                            }
+                        }
+                        self.ringing = Some((who, Instant::now()));
+                    }
+                    UiMsg::Ring(None) => {
+                        if self.ringing.take().is_some() {
+                            if let Some(s) = self.under_ring.take() {
+                                self.backend.restore(s);
+                            }
+                            if !self.open
+                                && let Some(g) = &self.grab
+                            {
+                                g.store(false, Ordering::Relaxed);
+                            }
+                            dirty = true;
+                        }
+                    }
                     UiMsg::Close => {
                         self.close_app();
                         dirty = true;
@@ -220,6 +274,13 @@ impl<B: Backend> Ui<B> {
                         return;
                     }
                 }
+            }
+
+            if let Some((who, since)) = &self.ringing {
+                let mut f = Frame::new(W, H);
+                draw_ring(&mut f, who, (since.elapsed().as_millis() / 400) % 2 == 0);
+                self.backend.blit(&f, 0, 0);
+                continue;
             }
 
             // Toast lifecycle.
